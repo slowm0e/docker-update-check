@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+last-check.json
+data/
+.env

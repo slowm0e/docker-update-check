@@ -1,0 +1,4 @@
+*
+!Dockerfile
+!docker-update-check.sh
+!server.py
