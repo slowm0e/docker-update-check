@@ -38,6 +38,8 @@ docker run -d \
 
 Keep the single quotes around the password so characters like `$`, `!` and spaces work.
 
+`:latest` follows the newest release. To stay on one version, use its number instead, e.g. `:1.1.0` (see [Releases](https://github.com/slowm0e/docker-update-check/releases)).
+
 **Visit**
 ```
 http://<server-ip>:8390
