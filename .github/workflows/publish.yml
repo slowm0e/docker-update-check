@@ -1,16 +1,11 @@
-# Builds the image and publishes it to ghcr.io/slowm0e/docker-update-check:latest
-# whenever the code changes. README/screenshot edits don't trigger a rebuild.
+# Publishes ghcr.io/slowm0e/docker-update-check when you create a GitHub release.
+# Release v1.1.0 -> image tags :1.1.0 and :latest, version 1.1.0 shown in the footer.
+# Code changes without a release are not published.
 name: Publish image
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - Dockerfile
-      - server.py
-      - docker-update-check.sh
-      - .github/workflows/publish.yml
-  workflow_dispatch:
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -21,6 +16,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Get version from release tag
+        id: ver
+        run: |
+          v="${GITHUB_REF_NAME#[vV]}"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-qemu-action@v3
 
@@ -37,4 +38,7 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/${{ github.repository }}:latest
+          build-args: VERSION=${{ steps.ver.outputs.version }}
+          tags: |
+            ghcr.io/${{ github.repository }}:latest
+            ghcr.io/${{ github.repository }}:${{ steps.ver.outputs.version }}
