@@ -14,6 +14,7 @@ PRUNE_PASSWORD = os.environ.get("PRUNE_PASSWORD", "")
 # Setting a prune password also enables the button; ENABLE_PRUNE=true enables it without one.
 ENABLE_PRUNE = bool(PRUNE_PASSWORD) or os.environ.get("ENABLE_PRUNE", "false").lower() == "true"
 PORT = int(os.environ.get("PORT", "8390"))
+VERSION = os.environ.get("APP_VERSION", "dev")  # set at build time from the GitHub release
 SAVE_FILE = os.path.join(os.environ.get("DATA_DIR", "/data"), "last-check.json")
 FIELDS = ["name", "image", "created", "age_days", "status", "version"]
 
@@ -26,6 +27,7 @@ state = {
     "reclaimable": None,
     "prune_enabled": ENABLE_PRUNE,
     "prune_password": bool(PRUNE_PASSWORD),
+    "version": VERSION,
 }
 lock = threading.Lock()
 
@@ -185,6 +187,8 @@ td.img{font-family:ui-monospace,monospace;font-size:13px}
 .unreachable{color:var(--red);background:var(--redbg)}.local{color:var(--grey);background:var(--greybg)}
 .prune{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:16px}
 .err{color:var(--red);margin-top:12px;white-space:pre-wrap}
+footer{text-align:center;color:var(--muted);font-size:13px;margin-top:32px}
+footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--fg);text-decoration:underline}
 dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:380px;width:calc(100% - 32px)}
 dialog::backdrop{background:rgba(0,0,0,.5)}dialog p{margin:0 0 14px}
 dialog input{font:inherit;width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);margin-bottom:6px}
@@ -200,6 +204,7 @@ dialog input{font:inherit;width:100%;padding:8px 10px;border:1px solid var(--lin
 <div class="prune" id="prunebox" hidden><button id="prune">Prune unused images</button>
 <span class="muted" id="reclaim"></span></div>
 <div class="err" id="err"></div>
+<footer><span id="ver">docker-update-check</span> · <a href="https://github.com/slowm0e/docker-update-check" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/slowm0e/docker-update-check/issues" target="_blank" rel="noopener">Report an issue</a></footer>
 <dialog id="pdlg"><form id="pform" method="dialog">
 <p>Remove every image not used by any container</p>
 <input type="password" id="ppass" placeholder="Prune password" autocomplete="current-password">
@@ -232,6 +237,7 @@ function render(){
   $("prunebox").hidden=!s.prune_enabled;
   $("reclaim").textContent=s.reclaimable?`${s.reclaimable} can be pruned`:"";
   $("err").textContent=s.error||"";
+  $("ver").textContent="docker-update-check "+(s.version==="dev"?"dev":"v"+s.version);
 }
 async function load(){
   try{data=await (await fetch("/api/status")).json();render()}catch(e){$("when").textContent="Cannot reach server"}
