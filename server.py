@@ -172,7 +172,7 @@ PAGE = r"""<!doctype html>
 @media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#171a21;--fg:#e6e8eb;--muted:#9aa1ab;--line:#262b35;
 --green:#4ade80;--greenbg:#12301d;--amber:#fbbf24;--amberbg:#3a2a0a;--red:#f87171;--redbg:#3b1414;--grey:#b0b6bf;--greybg:#262b35;--accent:#60a5fa}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
-main{max-width:1100px;margin:0 auto;padding:24px 16px}
+main{max-width:1400px;margin:0 auto;padding:24px 16px}
 header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
 h1{font-size:22px;margin:0}.muted{color:var(--muted);font-size:13px}
 button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:7px 14px;border-radius:8px;cursor:pointer}
@@ -182,11 +182,27 @@ button:hover{border-color:var(--accent)}button:disabled{opacity:.5;cursor:defaul
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
 th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);cursor:pointer}tr:last-child td{border-bottom:0}
 td.img{font-family:ui-monospace,monospace;font-size:13px}
+td.img,td.ver{white-space:normal;overflow-wrap:anywhere}
+td.empty{color:var(--muted);text-align:center;padding:24px}
 .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600}
 .uptodate{color:var(--green);background:var(--greenbg)}.update{color:var(--amber);background:var(--amberbg)}
 .unreachable{color:var(--red);background:var(--redbg)}.local{color:var(--grey);background:var(--greybg)}
 .prune{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:16px}
 .err{color:var(--red);margin-top:12px;white-space:pre-wrap}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.chip{padding:4px 12px;border-radius:999px;font-size:13px;font-weight:600;border:1px solid transparent}
+.chip.all{background:var(--card);border-color:var(--line)}.chip span{opacity:.75;margin-left:4px}
+.chip.on{box-shadow:0 0 0 2px var(--accent)}
+#q{font:inherit;font-size:14px;margin-left:auto;width:240px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
+@media (max-width:700px){
+#q{width:100%;margin-left:0}
+.wrap thead{display:none}table,tbody{display:block}
+tr{display:grid;grid-template-columns:auto auto 1fr auto;grid-template-areas:"name name name st" "img img img img" "created age ver ver";
+column-gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}tr:last-child{border-bottom:0}
+td{padding:0;border:0;white-space:normal}td.name{grid-area:name;font-weight:600}td.st{grid-area:st;align-self:center}
+td.img{grid-area:img;margin:2px 0 4px}td.created{grid-area:created}td.age{grid-area:age}td.ver{grid-area:ver}
+td.created,td.age,td.ver{font-size:13px;color:var(--muted)}td.empty{grid-column:1/-1}
+}
 footer{text-align:center;color:var(--muted);font-size:13px;margin-top:32px}
 footer a{color:var(--muted);text-decoration:none}footer a:hover{color:var(--fg);text-decoration:underline}
 dialog{background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:20px;max-width:380px;width:calc(100% - 32px)}
@@ -197,6 +213,7 @@ dialog input{font:inherit;width:100%;padding:8px 10px;border:1px solid var(--lin
 <header><div><h1>docker-update-check</h1><div class="muted" id="when">Loading…</div></div>
 <button id="check">Refresh</button></header>
 <div class="summary" id="summary">…</div>
+<div class="tools" id="tools" hidden><span id="chips" style="display:contents"></span><input type="search" id="q" placeholder="Search containers…" autocomplete="off"></div>
 <div class="wrap"><table><thead><tr>
 <th data-k="name">Container</th><th data-k="image">Image</th><th data-k="created">Created</th>
 <th data-k="age_days">Age</th><th data-k="status">Status</th><th data-k="version">Version</th>
@@ -214,22 +231,36 @@ dialog input{font:inherit;width:100%;padding:8px 10px;border:1px solid var(--lin
 </main><script>
 const LABEL={uptodate:"Up to date",update:"Update available",unreachable:"Registry unreachable",local:"Locally built"};
 const ORDER={update:0,unreachable:1,local:2,uptodate:3};
-let data=null,sortKey="status",timer=null;
+let data=null,sortKey="status",timer=null,filter="all",query="";
+const CHIPS=[["all","All"],["update","Needs update"],["unreachable","Could not check"],["local","Locally built"],["uptodate","Up to date"]];
 const $=id=>document.getElementById(id);
 const post=p=>fetch(p,{method:"POST",headers:{"X-Update-Check":"1"}});
 function cell(tr,text,cls){const td=document.createElement("td");if(cls)td.className=cls;td.textContent=text;tr.appendChild(td);return td}
 function render(){
-  const s=data, rows=[...s.containers];
-  rows.sort((a,b)=>sortKey==="status"?(ORDER[a.status]-ORDER[b.status])||a.name.localeCompare(b.name)
+  const s=data, all=[...s.containers];
+  all.sort((a,b)=>sortKey==="status"?(ORDER[a.status]-ORDER[b.status])||a.name.localeCompare(b.name)
     :sortKey==="age_days"?b.age_days-a.age_days:String(a[sortKey]).localeCompare(String(b[sortKey])));
+  // filter chips (only statuses that exist) and search
+  if(filter!=="all"&&!all.some(r=>r.status===filter))filter="all";
+  const chips=$("chips");chips.replaceChildren();
+  for(const [k,label] of CHIPS){
+    const n=k==="all"?all.length:all.filter(r=>r.status===k).length;
+    if(k!=="all"&&!n)continue;
+    const b=document.createElement("button");b.className="chip "+k+(filter===k?" on":"");
+    b.textContent=label;const c=document.createElement("span");c.textContent=n;b.appendChild(c);
+    b.onclick=()=>{filter=(filter===k)?"all":k;render()};chips.appendChild(b)}
+  $("tools").hidden=!all.length;
+  const q=query.trim().toLowerCase();
+  const rows=all.filter(r=>(filter==="all"||r.status===filter)&&(!q||r.name.toLowerCase().includes(q)||r.image.toLowerCase().includes(q)));
   const tb=$("rows");tb.replaceChildren();
   for(const r of rows){const tr=document.createElement("tr");
-    cell(tr,r.name);cell(tr,r.image,"img");cell(tr,r.created);cell(tr,r.age_days+"d");
-    const td=cell(tr,"");const b=document.createElement("span");b.className="badge "+r.status;b.textContent=LABEL[r.status]||r.status;td.appendChild(b);
-    cell(tr,r.version);tb.appendChild(tr)}
-  const out=rows.filter(r=>r.status==="update"),bad=rows.filter(r=>r.status==="unreachable");
+    cell(tr,r.name,"name");cell(tr,r.image,"img");cell(tr,r.created,"created");cell(tr,r.age_days+"d","age");
+    const td=cell(tr,"","st");const b=document.createElement("span");b.className="badge "+r.status;b.textContent=LABEL[r.status]||r.status;td.appendChild(b);
+    cell(tr,r.version,"ver");tb.appendChild(tr)}
+  if(all.length&&!rows.length){const tr=document.createElement("tr");const td=cell(tr,"No matching containers","empty");td.colSpan=6;tb.appendChild(tr)}
+  const out=all.filter(r=>r.status==="update"),bad=all.filter(r=>r.status==="unreachable");
   $("summary").textContent=s.running&&!s.last_checked?"Running first check…":
-    !rows.length?"No containers found.":
+    !all.length?"No containers found.":
     (out.length?`${out.length} container(s) need updating: ${out.map(r=>r.name).join(", ")}`:"Everything is up to date.")
     + (bad.length?`  ·  Could not check: ${bad.map(r=>r.name).join(", ")}`:"");
   $("when").textContent=(s.running?"Checking… ":"")+(s.last_checked?"Last checked "+new Date(s.last_checked).toLocaleString("sv-SE",{dateStyle:"short",timeStyle:"short"})+(s.duration!=null&&!s.running?` (took ${s.duration<60?s.duration.toFixed(2)+"s":Math.floor(s.duration/60)+"m "+(s.duration%60).toFixed(2).padStart(5,"0")+"s"})`:""):"Not checked yet");
@@ -243,6 +274,7 @@ async function load(){
   try{data=await (await fetch("/api/status")).json();render()}catch(e){$("when").textContent="Cannot reach server"}
   clearTimeout(timer);timer=setTimeout(load,data&&data.running?3000:60000);
 }
+$("q").oninput=e=>{query=e.target.value;render()};
 $("check").onclick=async()=>{await post("/api/check");setTimeout(load,500)};
 $("prune").onclick=()=>{
   $("ppass").hidden=!data.prune_password;$("ppass").value="";$("pmsg").textContent="";
