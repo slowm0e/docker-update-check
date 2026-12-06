@@ -6,4 +6,8 @@ WORKDIR /app
 COPY docker-update-check.sh server.py ./
 RUN chmod +x docker-update-check.sh
 EXPOSE 8390
+# Version comes from the GitHub release; self-built images show "dev"
+ARG VERSION=dev
+LABEL org.opencontainers.image.version=$VERSION
+ENV APP_VERSION=$VERSION
 CMD ["python", "-u", "server.py"]
