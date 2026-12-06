@@ -1,4 +1,5 @@
 FROM python:3.12-alpine
+LABEL org.opencontainers.image.source="https://github.com/slowm0e/docker-update-check"
 # bash + GNU date for the script, docker CLI + buildx for the registry lookups
 RUN apk add --no-cache bash coreutils docker-cli docker-cli-buildx
 WORKDIR /app
