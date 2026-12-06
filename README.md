@@ -18,8 +18,9 @@ Works with any container, whether you start it with docker run or compose; the t
 - Shows status, version, creation date and age for every container
 - Checks on startup, on page load if the result is over an hour old, and on **Refresh**
 - Remembers the last result and shows when it was checked and how long it took
+- Filter by status and search by name; phone-friendly layout
 - Optional "Prune unused images" button, protected by a password
-- Small — 15 KB of code (one Python file, one bash script), 161 MB image, no dependencies beyond Python's standard library
+- Small — 18 KB of code (one Python file, one bash script), 161 MB image, no dependencies beyond Python's standard library
 - Prebuilt image for amd64 and arm64 (Raspberry Pi) — no cloning or building needed
 
 ## Installation
